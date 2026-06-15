@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Text Humanizer</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.2.0/tabler-icons.min.css">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #f5f4f0;
+    color: #1a1a18;
+    min-height: 100vh;
+    padding: 2rem 1rem;
+  }
+  h1 { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+  .subtitle { font-size: 14px; color: #6b6b67; margin-bottom: 1.5rem; }
+  .container { max-width: 900px; margin: 0 auto; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+  @media (max-width: 640px) { .cols { grid-template-columns: 1fr; } }
+  .panel {
+    background: #fff;
+    border: 0.5px solid rgba(0,0,0,0.12);
+    border-radius: 12px;
+    padding: 1rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .panel-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: #8a8a86;
+    text-transform: uppercase;
+    letter-spacing: .07em;
+  }
+  textarea {
+    width: 100%;
+    min-height: 240px;
+    resize: vertical;
+    border: 0.5px solid rgba(0,0,0,0.18);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.7;
+    color: #1a1a18;
+    background: #f9f8f5;
+    outline: none;
+    transition: border-color .15s;
+  }
+  textarea:focus { border-color: rgba(0,0,0,0.35); background: #fff; }
+  textarea[readonly] { background: #fff; cursor: default; }
+  .btn-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: 8px;
+    border: 0.5px solid rgba(0,0,0,0.18);
+    background: transparent;
+    color: #1a1a18;
+    cursor: pointer;
+    transition: background .12s, transform .1s;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  button:hover { background: #f0efe9; }
+  button:active { transform: scale(0.98); }
+  button.primary {
+    background: #1a1a18;
+    color: #fff;
+    border-color: transparent;
+  }
+  button.primary:hover { background: #333; }
+  button:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+  .status { font-size: 13px; color: #8a8a86; }
+  .pulse { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:.4} 50%{opacity:1} }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 99px;
+    border: 0.5px solid rgba(0,0,0,0.1);
+    color: #8a8a86;
+    background: #f5f4f0;
+  }
+  .chip.hit {
+    background: #FAECE7;
+    color: #993C1D;
+    border-color: #F0997B;
+    font-weight: 500;
+  }
+  .audit {
+    font-size: 13px;
+    line-height: 1.65;
+    color: #6b6b67;
+    background: #f9f8f5;
+    border-radius: 8px;
+    padding: 10px 14px;
+    white-space: pre-wrap;
+  }
+  .changes {
+    font-size: 12px;
+    color: #aaa;
+    border-top: 0.5px solid rgba(0,0,0,0.08);
+    padding-top: 8px;
+    font-style: italic;
+  }
+  .copy-row { display: flex; gap: 8px; align-items: center; }
+  #copy-msg { font-size: 12px; color: #8a8a86; }
+  #audit-panel { display: none; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>AI Text Humanizer</h1>
+  <p class="subtitle">Paste AI-generated text. Get natural, human-sounding prose back.</p>
+
+  <div class="cols">
+    <div class="panel">
+      <div class="panel-label">AI-generated text</div>
+      <textarea id="input" placeholder="Paste AI-generated text here...
+
+Example: 'Nestled in the heart of the bustling cityscape, the café serves as a vibrant testament to the community's enduring spirit—boasting a rich tapestry of culinary offerings that highlight its pivotal role in the evolving cultural landscape.'"></textarea>
+      <div class="btn-row">
+        <button class="primary" id="humanize-btn" onclick="humanize()">
+          <i class="ti ti-wand"></i> Humanize
+        </button>
+        <button onclick="loadExample()">
+          <i class="ti ti-bulb"></i> Example
+        </button>
+        <button onclick="clearAll()">
+          <i class="ti ti-x"></i> Clear
+        </button>
+        <span class="status" id="status"></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-label">Humanized output</div>
+      <textarea id="output" readonly placeholder="Humanized text will appear here..."></textarea>
+      <div class="copy-row">
+        <button id="copy-btn" onclick="copyOutput()" disabled style="font-size:12px;padding:5px 12px;">
+          <i class="ti ti-copy"></i> Copy
+        </button>
+        <span id="copy-msg"></span>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="audit-panel" style="gap:12px;">
+    <div class="panel-label">Patterns detected</div>
+    <div class="chips" id="chips"></div>
+    <div class="audit" id="audit-text"></div>
+    <div class="changes" id="changes-text"></div>
+  </div>
+</div>
+
+<script>
+const EXAMPLE = `Great question! In today's rapidly evolving technological landscape, artificial intelligence serves as a testament to human ingenuity—nestled at the intersection of data and creativity. AI-powered tools are not just reshaping workflows; they're fostering alignment, enhancing collaboration, and cultivating new possibilities across sectors.
+
+Industry observers have noted that adoption has accelerated from hobbyist experiments to enterprise-wide rollouts. The technology boasts groundbreaking capabilities that highlight its pivotal role in modern society. Additionally, these systems ensure seamless integration, reflecting broader trends toward automation and innovation.
+
+Despite the challenges typical of emerging technologies, the ecosystem continues to thrive. In conclusion, the future looks bright. Exciting times lie ahead as we continue this journey toward excellence.`;
+
+const ALL_PATTERNS = [
+  "significance inflation","promotional language","AI vocabulary","em dashes",
+  "-ing endings","rule of three","copula avoidance","vague attributions",
+  "sycophantic tone","filler phrases","generic conclusion","signposting",
+  "negative parallelisms","synonym cycling","passive voice","staccato drama",
+  "false ranges","aphorism formulas","challenges section","persuasive tropes"
+];
+
+function loadExample() {
+  document.getElementById('input').value = EXAMPLE;
+  document.getElementById('output').value = '';
+  document.getElementById('audit-panel').style.display = 'none';
+  document.getElementById('copy-btn').disabled = true;
+  document.getElementById('status').textContent = '';
+}
+
+function clearAll() {
+  document.getElementById('input').value = '';
+  document.getElementById('output').value = '';
+  document.getElementById('audit-panel').style.display = 'none';
+  document.getElementById('copy-btn').disabled = true;
+  document.getElementById('status').textContent = '';
+}
+
+function copyOutput() {
+  const txt = document.getElementById('output').value;
+  if (!txt) return;
+  navigator.clipboard.writeText(txt).then(() => {
+    const msg = document.getElementById('copy-msg');
+    msg.textContent = 'Copied!';
+    setTimeout(() => msg.textContent = '', 2000);
+  });
+}
+
+async function humanize() {
+  const text = document.getElementById('input').value.trim();
+  if (!text) return;
+
+  const btn = document.getElementById('humanize-btn');
+  const statusEl = document.getElementById('status');
+  const outputEl = document.getElementById('output');
+  const auditPanel = document.getElementById('audit-panel');
+
+  btn.disabled = true;
+  statusEl.innerHTML = '<span class="pulse">Analyzing patterns...</span>';
+  outputEl.value = '';
+  auditPanel.style.display = 'none';
+  document.getElementById('copy-btn').disabled = true;
+
+  const systemPrompt = `You are an expert writing editor who removes AI writing patterns and makes text sound natural and human. You follow 33 specific patterns based on Wikipedia's "Signs of AI writing" guide.
+
+Key patterns to fix: significance inflation, promotional language, AI vocabulary words (vibrant, tapestry, delve, pivotal, showcase, testament, foster, cultivate, etc.), em dashes (always remove), -ing endings that add fake depth, rule of three, copula avoidance (serves as/stands as), vague attributions, sycophantic tone, filler phrases, generic upbeat conclusions, signposting, synonym cycling, passive voice, staccato drama, false ranges, aphorism formulas, rhetorical openers.
+
+Rewrite the text so it:
+- Varies sentence length (short and long mixed)
+- Uses direct simple language
+- Has genuine opinions and voice where appropriate
+- Avoids ALL em dashes and en dashes
+- Feels like a real human wrote it
+
+Return ONLY a valid JSON object with NO markdown, NO backticks, NO preamble:
+{
+  "humanized": "the final rewrite as a string",
+  "patterns_found": ["list", "of", "pattern names", "detected"],
+  "audit": "2-3 bullet points about AI tells found, one per line starting with •",
+  "changes": "one sentence summarizing main changes made"
+}`;
+
+  try {
+    const resp = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "claude-sonnet-4-6",
+        max_tokens: 1000,
+        system: systemPrompt,
+        messages: [{ role: "user", content: `Humanize this text:\n\n${text}` }]
+      })
+    });
+
+    const data = await resp.json();
+    const raw = (data.content || []).map(b => b.text || '').join('');
+    const clean = raw.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    outputEl.value = parsed.humanized || '';
+
+    const chipsEl = document.getElementById('chips');
+    chipsEl.innerHTML = '';
+    const found = (parsed.patterns_found || []).map(f => f.toLowerCase());
+    ALL_PATTERNS.forEach(p => {
+      const span = document.createElement('span');
+      const isHit = found.some(f => f.includes(p.split(' ')[0]) || p.includes(f.split(' ')[0]));
+      span.className = 'chip' + (isHit ? ' hit' : '');
+      span.textContent = p;
+      chipsEl.appendChild(span);
+    });
+
+    document.getElementById('audit-text').textContent = parsed.audit || '';
+    document.getElementById('changes-text').textContent = parsed.changes || '';
+    auditPanel.style.display = 'flex';
+    document.getElementById('copy-btn').disabled = false;
+    statusEl.textContent = '';
+  } catch(e) {
+    statusEl.textContent = 'Something went wrong — try again.';
+    console.error(e);
+  }
+
+  btn.disabled = false;
+}
+</script>
+</body>
+</html>
